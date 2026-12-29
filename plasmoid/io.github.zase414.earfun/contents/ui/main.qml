@@ -78,7 +78,7 @@ PlasmoidItem {
         watchedService: "io.github.zase414.EarFun"
         onRegisteredChanged: {
             refresh()
-            if (registered && root.presets.length === 0)
+            if (registered)
                 call("Presets", [], v => { root.presets = Array.from(v).map(unwrap) })
         }
     }

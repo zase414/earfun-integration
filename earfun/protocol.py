@@ -34,6 +34,9 @@ PRESETS = {
     "treble boost 1": [0, 0, 0, 0, 0, 0, 0, 2, 3, 3],
     "treble boost 2": [0, 0, 0, 0, 0, 0, 0, 3, 6, 6],
     "treble reducer 1": [0, 0, 0, 0, 0, 0, 0, -2, -3, -3],
+    # Not EarFun's: fitted to a measurement of the Clip 2 (dhrme.nl, AAC, left bud) to come close
+    # to the Harman in-ear 2019 target. Plays about 6 dB quieter. See tools/eq_fit.py.
+    "neutral": [10, 10, 2, 3, -6, -1, -10, -10, -10, 0],
 }
 
 # Reads PairFree sends on connecting to a Clip 2.
