@@ -148,7 +148,7 @@ class Service(dbus.service.Object):
             return
         low = min(levels) <= limit
         if low and not self.low_warned:
-            self.notify("Earbuds battery low", self.battery_text(), "battery-caution")
+            self.notify("Earbuds battery low", self.battery_text(), "battery-caution-symbolic")
         self.low_warned = low
 
     def battery_text(self):
@@ -169,7 +169,7 @@ class Service(dbus.service.Object):
                 busy = self.state["busy"]
                 self.update(link=True, error=None, busy=None, **result)
                 if busy:
-                    self.osd("audio-headphones", "Earbuds back: " + ("LDAC on" if result["ldac"] else "LDAC off"))
+                    self.osd("audio-headphones-symbolic", "Earbuds back: " + ("LDAC on" if result["ldac"] else "LDAC off"))
                 self._auto_game()
             if done:
                 done(error)
@@ -183,11 +183,11 @@ class Service(dbus.service.Object):
             if error:
                 self.update(error=str(error))
                 if feedback:
-                    self.notify("Game mode not changed", str(error), "input-gaming")
+                    self.notify("Game mode not changed", str(error), "audio-headset-symbolic")
             else:
                 self.update(game=result, error=None, link=True)
                 if feedback:
-                    self.osd("input-gaming", "Game mode " + ("on" if result else "off"))
+                    self.osd("audio-headset-symbolic", "Game mode " + ("on" if result else "off"))
             if done:
                 done(error)
         self.link.submit(lambda link: p.set_game(link.connect(), on), finished)
@@ -201,13 +201,13 @@ class Service(dbus.service.Object):
             if error:
                 self.update(error=str(error))
                 if feedback:
-                    self.notify("LDAC not changed", str(error), "audio-headphones")
+                    self.notify("LDAC not changed", str(error), "audio-headphones-symbolic")
             else:
                 self.update(ldac=on, error=None, link=False,
                             busy="Restarting to turn LDAC " + ("on" if on else "off"))
                 GLib.timeout_add_seconds(60, self._end_busy)
                 if feedback:
-                    self.osd("audio-headphones", self.state["busy"])
+                    self.osd("audio-headphones-symbolic", self.state["busy"])
             if done:
                 done(error)
         self.link.submit(job, finished)
@@ -225,11 +225,11 @@ class Service(dbus.service.Object):
             if error:
                 self.update(error=str(error))
                 if feedback:
-                    self.notify("EQ not changed", str(error), "view-media-equalizer")
+                    self.notify("EQ not changed", str(error), "view-media-equalizer-symbolic")
             else:
                 self.update(eq=name, error=None, link=True)
                 if feedback:
-                    self.osd("view-media-equalizer", "EQ: " + name)
+                    self.osd("view-media-equalizer-symbolic", "EQ: " + name)
             if done:
                 done(error)
         self.link.submit(lambda link: p.set_eq(link.connect(), gains), finished)
@@ -269,7 +269,7 @@ class Service(dbus.service.Object):
         except dbus.DBusException as e:
             log.debug("osd: %s", e)
 
-    def notify(self, summary, body, icon="audio-headphones"):
+    def notify(self, summary, body, icon="audio-headphones-symbolic"):
         def stored(nid):
             self.notification = int(nid)
         try:
@@ -357,7 +357,7 @@ class Service(dbus.service.Object):
         if want and s["game"] is False:
             self.auto_hold = True  # one try per game start
             if s["ldac"]:
-                self.notify("Game started", "Earbuds game mode stays off: LDAC is on.", "input-gaming")
+                self.notify("Game started", "Earbuds game mode stays off: LDAC is on.", "audio-headset-symbolic")
                 return
 
             def done(error):
@@ -399,9 +399,9 @@ class Service(dbus.service.Object):
         s = self.state
         if action == "show-status":
             if s["connected"]:
-                self.osd("audio-headphones", self.battery_text())
+                self.osd("audio-headphones-symbolic", self.battery_text())
             else:
-                self.osd("audio-headphones", "Earbuds not connected")
+                self.osd("audio-headphones-symbolic", "Earbuds not connected")
         elif action == "toggle-game":
             self.set_game(not s["game"], feedback=True)
         elif action in ("game-on", "game-off"):
@@ -416,7 +416,7 @@ class Service(dbus.service.Object):
             self.set_eq(action[3:], feedback=True)
         elif action == "toggle-auto":
             self.set_auto_game_mode(not s["auto_game_mode"])
-            self.osd("input-gaming", "Automatic game mode " + ("on" if s["auto_game_mode"] else "off"))
+            self.osd("audio-headset-symbolic", "Automatic game mode " + ("on" if s["auto_game_mode"] else "off"))
 
     # --- D-Bus API -----------------------------------------------------
 
@@ -506,34 +506,34 @@ class Runner(dbus.service.Object):
         if not s["connected"]:
             if brand:
                 add("show-status", "EarFun Clip 2 not connected", "Connect the earbuds first",
-                    "audio-headphones")
+                    "audio-headphones-symbolic")
             return out
         if brand and (not rest or wants("status") or wants("battery")):
             add("show-status", "EarFun Clip 2: " + self.service.battery_text(),
                 f"game mode {onoff(s['game'])} · LDAC {onoff(s['ldac'])} · {s['codec'] or '?'}",
-                "audio-headphones", 1.0)
+                "audio-headphones-symbolic", 1.0)
         if wants("game mode", 4) or (brand and wants("game")):
             target = "on" if rest.endswith(" on") else "off" if rest.endswith(" off") \
                 else ("off" if s["game"] else "on")
             add(f"game-{target}", f"Turn earbuds game mode {target}",
-                "Low latency; not available with LDAC", "input-gaming")
+                "Low latency; not available with LDAC", "audio-headset-symbolic")
             if brand or "auto" in rest:
                 add("toggle-auto", f"Turn automatic game mode {'off' if s['auto_game_mode'] else 'on'}",
-                    "Game mode follows Feral GameMode while a game runs", "input-gaming", 0.6)
+                    "Game mode follows Feral GameMode while a game runs", "audio-headset-symbolic", 0.6)
         if wants("ldac"):
             target = "on" if rest.endswith(" on") else "off" if rest.endswith(" off") \
                 else ("off" if s["ldac"] else "on")
             sub = "The earbuds restart (about 20 s)"
             if target == "on" and s["multipoint"]:
                 sub = "Not possible while multipoint is on (turn it off in EarFun's app)"
-            add(f"ldac-{target}", f"Turn LDAC {target}", sub, "audio-headphones", 0.8)
+            add(f"ldac-{target}", f"Turn LDAC {target}", sub, "audio-headphones-symbolic", 0.8)
         if rest.startswith("eq") or (brand and rest and "eq".startswith(rest)):
             name = rest[2:].strip()
             for preset in p.PRESETS:
                 if not name or name in preset:
                     current = " (current)" if preset == s["eq"] else ""
                     add(f"eq:{preset}", f"EQ: {preset}{current}", "Earbuds equalizer preset",
-                        "view-media-equalizer", 0.85 if preset.startswith(name) else 0.7)
+                        "view-media-equalizer-symbolic", 0.85 if preset.startswith(name) else 0.7)
         return out
 
     @dbus.service.method(RUNNER_IFACE, in_signature="ss")

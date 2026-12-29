@@ -4,7 +4,7 @@
         "Category": "Hardware",
         "Description": "Battery, game mode, LDAC and EQ for EarFun Clip 2 earbuds",
         "EnabledByDefault": true,
-        "Icon": "audio-headphones",
+        "Icon": "audio-headphones-symbolic",
         "Id": "io.github.zase414.earfun",
         "License": "MIT-0",
         "Name": "EarFun Clip 2",

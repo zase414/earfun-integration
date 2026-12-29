@@ -26,7 +26,7 @@ PlasmoidItem {
         return st.case !== null && st.case !== undefined ? s + " · case " + pct(st.case) : s
     }
 
-    Plasmoid.icon: st.game ? "input-gaming" : "audio-headphones"
+    Plasmoid.icon: st.game ? "audio-headset-symbolic" : "audio-headphones-symbolic"
     Plasmoid.status: up && st.connected ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.PassiveStatus
     toolTipMainText: "EarFun Clip 2"
     toolTipSubText: st.busy ? st.busy : battery() + (st.game ? "\nGame mode on" : "")
@@ -101,7 +101,7 @@ PlasmoidItem {
                     text: "EarFun Clip 2"
                 }
                 PlasmaComponents3.ToolButton {
-                    icon.name: "view-refresh"
+                    icon.name: "view-refresh-symbolic"
                     enabled: root.ready && !root.pending
                     onClicked: act("Refresh", [])
                     PlasmaComponents3.ToolTip { text: "Read the earbuds again" }
@@ -118,7 +118,7 @@ PlasmoidItem {
                 visible: !root.up || !root.st.connected
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                iconName: "audio-headphones"
+                iconName: "audio-headphones-symbolic"
                 text: root.up ? "Earbuds not connected" : "The earfun service is not running"
                 explanation: root.up ? "Connect them in the Bluetooth applet." : "Start it with: ./manage start"
             }

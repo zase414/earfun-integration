@@ -2,7 +2,7 @@
 Name=EarFun Clip 2
 Comment=Game mode, LDAC, EQ presets and battery of EarFun Clip 2 earbuds
 Type=Service
-Icon=audio-headphones
+Icon=audio-headphones-symbolic
 X-KDE-PluginInfo-Author=zase414
 X-KDE-PluginInfo-Name=earfun
 X-KDE-PluginInfo-Version=1.0
