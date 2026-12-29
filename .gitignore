@@ -1,4 +1,4 @@
 __pycache__/
 *.py[oc]
-# Local settings (written by the service when you flip automatic game mode)
+# Local settings; the service also writes automatic game mode and the custom EQ here
 earfun.conf

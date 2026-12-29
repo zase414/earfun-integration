@@ -1,3 +1,7 @@
+"""Find the buds' control channel: python3 tools/probe.py AA:BB:CC:DD:EE:FF
+
+Asks SDP for Serial Port channels, then tries a few known requests on each.
+"""
 import re, socket, struct, sys, time
 
 mac = sys.argv[1]

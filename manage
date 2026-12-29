@@ -40,10 +40,9 @@ trays().forEach(function (w) { var it = items(w).filter(function (x) { return x 
 }
 
 need() {
-    local missing=()
-    python3 -c 'import dbus, gi' 2>/dev/null || missing+=(python3-dbus python3-gobject)
-    if ((${#missing[@]})); then
-        echo "Missing packages: sudo dnf install ${missing[*]}" >&2
+    if ! python3 -c 'import dbus, gi' 2>/dev/null; then
+        echo "Missing Python D-Bus/GLib bindings. Fedora: python3-dbus python3-gobject;" \
+             "Debian/Ubuntu: python3-dbus python3-gi" >&2
         exit 1
     fi
 }
@@ -116,7 +115,12 @@ status() {
 # Never restarts the Plasma shell: that takes the whole desktop down, and can hang.
 reload() {
     systemctl --user restart plasma-krunner.service 2>/dev/null || true
-    tray remove && sleep 1 && tray add && echo "tray widget reloaded"
+    if tray remove && sleep 1 && tray add; then
+        echo "tray widget reloaded"
+    else
+        echo "couldn't reach the Plasma shell; is it running?" >&2
+        exit 1
+    fi
 }
 
 preview() {
