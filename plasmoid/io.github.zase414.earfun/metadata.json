@@ -1,0 +1,17 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "zase414" }],
+        "Category": "Hardware",
+        "Description": "Battery, game mode, LDAC and EQ for EarFun Clip 2 earbuds",
+        "EnabledByDefault": true,
+        "Icon": "audio-headphones",
+        "Id": "io.github.zase414.earfun",
+        "License": "MIT-0",
+        "Name": "EarFun Clip 2",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

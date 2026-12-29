@@ -1,0 +1,16 @@
+[Desktop Entry]
+Name=EarFun Clip 2
+Comment=Game mode, LDAC, EQ presets and battery of EarFun Clip 2 earbuds
+Type=Service
+Icon=audio-headphones
+X-KDE-PluginInfo-Author=zase414
+X-KDE-PluginInfo-Name=earfun
+X-KDE-PluginInfo-Version=1.0
+X-KDE-PluginInfo-License=MIT-0
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-DBusRunner-Service=io.github.zase414.EarFun
+X-Plasma-DBusRunner-Path=/runner
+X-Plasma-Request-Actions-Once=true
+X-Plasma-Runner-Syntaxes=earfun,game mode,ldac,eq :q:
+X-Plasma-Runner-Syntax-Descriptions=Shows the earbuds' battery and what you can switch,Turns the earbuds' game mode on or off,Turns LDAC on or off (the earbuds restart),Sets the EQ preset matching :q:
