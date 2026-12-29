@@ -6,7 +6,8 @@
 #   ./manage status      what is linked, and the service state
 #   ./manage restart     restart the service (after changing the Python code)
 #   ./manage logs        follow the service log
-#   ./manage reload      restart KRunner and the Plasma shell (to pick up widget changes)
+#   ./manage reload      reload the tray widget and KRunner (after changing the widget)
+#   ./manage preview     open the tray widget in its own window
 #
 # Nothing is copied: editing files here changes the installed thing.
 set -euo pipefail
@@ -21,6 +22,22 @@ LINKS=(
     "$DATA/krunner/dbusplugins/earfun.desktop|$HERE/krunner/earfun.desktop"
 )
 UNIT=earfun.service
+WIDGET=io.github.zase414.earfun
+
+# Adds or removes the widget in the system tray of the running Plasma shell, through
+# Plasma's scripting interface; nothing restarts. Removing and adding it again reloads
+# its code (see plasmoid/.../main.qml for why that picks up changes).
+tray() {
+    local js="var ID='$WIDGET';
+function trays() { var t = []; panels().forEach(function (p) {
+    p.widgets('org.kde.plasma.systemtray').forEach(function (w) { t.push(w); }); }); return t; }
+function items(w) { w.currentConfigGroup = ['General']; var v = w.readConfig('extraItems');
+    return (typeof v === 'string') ? v.split(',').filter(function (x) { return x; }) : v; }
+trays().forEach(function (w) { var it = items(w).filter(function (x) { return x !== ID; });
+    if ('$1' === 'add') it.push(ID); w.writeConfig('extraItems', it); });"
+    busctl --user --timeout=10 call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell \
+        evaluateScript s "$js" >/dev/null 2>&1
+}
 
 need() {
     local missing=()
@@ -47,11 +64,12 @@ install() {
     systemctl --user enable --now "$UNIT"
     echo "service enabled and started"
     systemctl --user restart plasma-krunner.service 2>/dev/null || true
+    tray add || true
     cat <<EOF
 
 Done. Still to do once:
-  - Run './manage reload' (or log out and back in) so the system tray picks up the widget.
-    If it doesn't show: right-click the tray > Configure System Tray > Entries > EarFun Clip 2.
+  - On a first install the tray only learns about the widget at your next login; after
+    that it is there. If not: right-click the tray > Configure System Tray > Entries.
   - Shortcuts are in System Settings > Keyboard > Shortcuts > EarFun Clip 2
     (Meta+Alt+G toggles game mode by default).
   - KRunner (Alt+Space): 'earfun', 'game mode', 'ldac', 'eq rock'.
@@ -59,6 +77,7 @@ EOF
 }
 
 uninstall() {
+    tray remove || true
     systemctl --user disable --now "$UNIT" 2>/dev/null || true
     rm -f "$HOME/.config/systemd/user/$UNIT"
     systemctl --user daemon-reload
@@ -79,7 +98,7 @@ uninstall() {
         busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel \
             unregister ss earfun "$action" >/dev/null 2>&1 || true
     done
-    echo "service and shortcuts removed; run './manage reload' to drop the tray widget now"
+    echo "service, tray widget and shortcuts removed"
 }
 
 status() {
@@ -94,9 +113,14 @@ status() {
     systemctl --user --no-pager status "$UNIT" 2>/dev/null | head -n 3 || echo "service  not installed"
 }
 
+# Never restarts the Plasma shell: that takes the whole desktop down, and can hang.
 reload() {
     systemctl --user restart plasma-krunner.service 2>/dev/null || true
-    systemctl --user restart plasma-plasmashell.service
+    tray remove && sleep 1 && tray add && echo "tray widget reloaded"
+}
+
+preview() {
+    exec plasmawindowed "$WIDGET"
 }
 
 case ${1:-} in
@@ -106,5 +130,6 @@ case ${1:-} in
     restart) systemctl --user restart "$UNIT" ;;
     logs) journalctl --user -u "$UNIT" -f ;;
     reload) reload ;;
-    *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    preview) preview ;;
+    *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

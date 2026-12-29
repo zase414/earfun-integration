@@ -19,9 +19,10 @@ The terminal tool (`bin/earfun`) works on its own with only Python, no KDE neede
 git clone <this repo> ~/.local/share/earfun-integration
 cd ~/.local/share/earfun-integration
 ./manage install    # symlinks into ~/.local, starts a systemd user service
-./manage reload     # restarts the Plasma shell so the tray shows the widget
 ./manage uninstall  # removes all of it again
 ```
+
+On a first install the tray widget shows up after the next login (`./manage preview` opens it in a window meanwhile). After editing the widget, `./manage reload` reloads it in the tray without restarting Plasma.
 
 Then: the tray icon, Alt+Space `earfun`, Meta+Alt+G toggles game mode (rebind in System Settings > Shortcuts), or `earfun status`. Settings, all optional, go in `earfun.conf` next to `manage` (see `earfun/config.py`).
 
