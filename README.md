@@ -1,6 +1,6 @@
 # earfun-integration
 
-KDE Plasma controls for **EarFun Clip 2** earbuds: battery for each bud and the case, game mode, LDAC and EQ presets, from the system tray, KRunner, global shortcuts or a terminal. Game mode can also switch on by itself while a game runs (Feral GameMode).
+KDE Plasma controls for **EarFun Clip 2** earbuds: battery for each bud and the case, game mode, LDAC, EQ presets and a custom 10-band equalizer, from the system tray, KRunner, global shortcuts or a terminal. Game mode can also switch on by itself while a game runs (Feral GameMode).
 
 > Hobby project. Not affiliated with, endorsed by or supported by EarFun. "EarFun" is a trademark of its owner and is used here only to say which earbuds this works with. It talks to the earbuds over an undocumented protocol: use at your own risk.
 

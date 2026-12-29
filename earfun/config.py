@@ -16,6 +16,8 @@ DEFAULTS = {
     "low_battery": "15",
     # Minutes between battery reads while connected.
     "poll_minutes": "5",
+    # The "custom" EQ: 10 gains in dB, 31.5 Hz to 16 kHz (the tray's sliders write this).
+    "custom_eq": "0,0,0,0,0,0,0,0,0,0",
 }
 
 
@@ -30,6 +32,7 @@ def load():
         "auto_game_mode": s.getboolean("auto_game_mode"),
         "low_battery": s.getint("low_battery"),
         "poll_minutes": s.getfloat("poll_minutes"),
+        "custom_eq": [float(x) for x in s["custom_eq"].replace(",", " ").split()],
     }
 
 

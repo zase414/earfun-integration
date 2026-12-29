@@ -49,6 +49,8 @@ PlasmoidItem {
             if (reply.isError) {
                 root.failure = reply.error.message
                 root.pending = false
+                root.draft = null
+                root.rebindSliders()
                 refresh()
             } else if (onDone) {
                 onDone(unwrap(reply.value))
@@ -93,6 +95,34 @@ PlasmoidItem {
 
     onExpandedChanged: if (root.expanded) { root.failure = ""; refresh() }
 
+    // The EQ as the buds' sliders see it: positions -10..10 map to these gains in dB.
+    readonly property var gainSteps: [-6, -5, -4, -3.5, -3, -2.5, -2, -1.5, -1, -0.5, 0,
+                                      0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6]
+    readonly property var bands: ["31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
+    readonly property bool custom: st.eq === "custom"
+    // What the sliders show: an unsent drag, else what the service last set.
+    property var draft: null
+    readonly property var shownGains: draft || st.eq_gains || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    signal rebindSliders()
+
+    function positionOf(gain) {
+        let best = 0
+        for (let i = 0; i < gainSteps.length; i++)
+            if (Math.abs(gainSteps[i] - gain) < Math.abs(gainSteps[best] - gain)) best = i
+        return best - 10
+    }
+    function formatGain(g) { return g > 0 ? "+" + g : g < 0 ? "−" + (-g) : "0" }
+    function sendDraft() {
+        if (!root.draft) return
+        const gains = root.draft
+        call("SetEq", [new DBus.string(gains.join(","))], v => {
+            apply(v)
+            root.draft = null
+            root.rebindSliders()
+        })
+    }
+
+    Timer { id: sendTimer; interval: 400; onTriggered: root.sendDraft() }
 
     fullRepresentation: PlasmaExtras.Representation {
         Layout.minimumWidth: Kirigami.Units.gridUnit * 18
@@ -105,10 +135,12 @@ PlasmoidItem {
             contentItem: RowLayout {
                 spacing: Kirigami.Units.smallSpacing
                 PlasmaComponents3.TabBar {
+                    id: tabs
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     position: PlasmaComponents3.TabBar.Header
                     PlasmaComponents3.TabButton { text: i18n("Earbuds") }
+                    PlasmaComponents3.TabButton { text: i18n("Equalizer") }
                 }
                 PlasmaComponents3.ToolButton {
                     icon.name: "view-refresh-symbolic"
@@ -139,100 +171,180 @@ PlasmoidItem {
             visible: root.up && root.st.connected === true
             spacing: Kirigami.Units.largeSpacing
 
-            // Battery: level icon, name, bar, percent.
-            ColumnLayout {
+            StackLayout {
                 Layout.fillWidth: true
-                spacing: Kirigami.Units.mediumSpacing
-                Repeater {
-                    model: [[i18n("Left"), root.st.left], [i18n("Right"), root.st.right],
-                            [i18n("Case"), root.st.case]]
-                    delegate: RowLayout {
-                        required property var modelData
-                        visible: root.known(modelData[1])
+                Layout.fillHeight: true
+                currentIndex: tabs.currentIndex
+
+                // --- Earbuds: battery and switches ---
+                ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing
+
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
-                        Kirigami.Icon {
-                            source: root.batteryIcon(modelData[1] || 0)
-                            Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                            Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                        }
-                        PlasmaComponents3.Label {
-                            text: modelData[0]
-                            Layout.preferredWidth: Kirigami.Units.gridUnit * 3
-                        }
-                        PlasmaComponents3.ProgressBar {
-                            Layout.fillWidth: true
-                            from: 0; to: 100
-                            value: modelData[1] || 0
-                        }
-                        PlasmaComponents3.Label {
-                            text: root.pct(modelData[1])
-                            Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5
-                            horizontalAlignment: Text.AlignRight
+                        spacing: Kirigami.Units.mediumSpacing
+                        Repeater {
+                            model: [[i18n("Left"), root.st.left], [i18n("Right"), root.st.right],
+                                    [i18n("Case"), root.st.case]]
+                            delegate: RowLayout {
+                                required property var modelData
+                                visible: root.known(modelData[1])
+                                Layout.fillWidth: true
+                                spacing: Kirigami.Units.smallSpacing
+                                Kirigami.Icon {
+                                    source: root.batteryIcon(modelData[1] || 0)
+                                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                                }
+                                PlasmaComponents3.Label {
+                                    text: modelData[0]
+                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 3
+                                }
+                                PlasmaComponents3.ProgressBar {
+                                    Layout.fillWidth: true
+                                    from: 0; to: 100
+                                    value: modelData[1] || 0
+                                }
+                                PlasmaComponents3.Label {
+                                    text: root.pct(modelData[1])
+                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5
+                                    horizontalAlignment: Text.AlignRight
+                                }
+                            }
                         }
                     }
-                }
-            }
 
-            Kirigami.Separator { Layout.fillWidth: true }
+                    Kirigami.Separator { Layout.fillWidth: true }
 
-            // Switches, each with a short line saying what it costs.
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.gridUnit * 0.75
+                    // Switches, each with a short line saying what it costs.
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.gridUnit * 0.75
 
-                Setting {
-                    text: i18n("Game mode")
-                    description: root.st.ldac && !root.st.game
-                        ? i18n("Lower latency. Turn LDAC off first.")
-                        : i18n("Lower latency for games and video.")
-                    checked: root.st.game === true
-                    enabled: root.ready && !root.pending && !(root.st.ldac && !root.st.game)
-                    onToggled: on => act("SetGameMode", [new DBus.bool(on)])
-                }
-                Setting {
-                    text: i18n("Game mode while a game runs")
-                    description: i18n("Follows GameMode, then switches back.")
-                    checked: root.st.auto_game_mode === true
-                    enabled: root.up && !root.pending
-                    onToggled: on => act("SetAutoGameMode", [new DBus.bool(on)])
-                }
-                Setting {
-                    text: i18n("LDAC")
-                    description: root.st.multipoint && !root.st.ldac
-                        ? i18n("Higher quality. Turn multipoint off first.")
-                        : i18n("Higher quality. The earbuds restart.")
-                    checked: root.st.ldac === true
-                    enabled: root.ready && !root.pending && !(root.st.multipoint && !root.st.ldac)
-                    onToggled: on => act("SetLdac", [new DBus.bool(on)])
-                }
-            }
+                        Setting {
+                            text: i18n("Game mode")
+                            description: root.st.ldac && !root.st.game
+                                ? i18n("Lower latency. Turn LDAC off first.")
+                                : i18n("Lower latency for games and video.")
+                            checked: root.st.game === true
+                            enabled: root.ready && !root.pending && !(root.st.ldac && !root.st.game)
+                            onToggled: on => act("SetGameMode", [new DBus.bool(on)])
+                        }
+                        Setting {
+                            text: i18n("Game mode while a game runs")
+                            description: i18n("Follows GameMode, then switches back.")
+                            checked: root.st.auto_game_mode === true
+                            enabled: root.up && !root.pending
+                            onToggled: on => act("SetAutoGameMode", [new DBus.bool(on)])
+                        }
+                        Setting {
+                            text: i18n("LDAC")
+                            description: root.st.multipoint && !root.st.ldac
+                                ? i18n("Higher quality. Turn multipoint off first.")
+                                : i18n("Higher quality. The earbuds restart.")
+                            checked: root.st.ldac === true
+                            enabled: root.ready && !root.pending && !(root.st.multipoint && !root.st.ldac)
+                            onToggled: on => act("SetLdac", [new DBus.bool(on)])
+                        }
+                    }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.largeSpacing
-                Kirigami.Icon {
-                    source: "view-media-equalizer-symbolic"
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                    Item { Layout.fillHeight: true }
                 }
-                PlasmaComponents3.Label { text: i18n("Equalizer") }
-                PlasmaComponents3.ComboBox {
-                    Layout.fillWidth: true
-                    // Fixed sizes: Plasma's own ComboBox reports a binding loop otherwise.
-                    implicitWidth: Kirigami.Units.gridUnit * 10
-                    implicitHeight: sizeRef.implicitHeight
-                    enabled: root.ready && !root.pending && root.presets.length > 0
-                    model: root.presets
-                    displayText: root.st.eq ? root.st.eq : i18n("Not set here yet")
-                    onActivated: index => act("SetEq", [new DBus.string(root.presets[index])])
+
+                // --- Equalizer: preset menu and one slider per band ---
+                ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.largeSpacing
+                        PlasmaComponents3.Label { text: i18n("Preset") }
+                        PlasmaComponents3.ComboBox {
+                            id: presetBox
+                            readonly property var choices: root.presets.concat(["custom"])
+                            Layout.fillWidth: true
+                            // Fixed sizes: Plasma's own ComboBox reports a binding loop otherwise.
+                            implicitWidth: Kirigami.Units.gridUnit * 10
+                            implicitHeight: sizeRef.implicitHeight
+                            enabled: root.ready && !root.pending && root.presets.length > 0
+                            model: choices
+                            currentIndex: choices.indexOf(root.st.eq)
+                            displayText: root.st.eq ? root.st.eq : i18n("Not set here yet")
+                            onActivated: index => act("SetEq", [new DBus.string(choices[index])])
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 0
+                        opacity: root.custom ? 1 : 0.6
+
+                        Repeater {
+                            model: root.bands.length
+                            delegate: ColumnLayout {
+                                id: band
+                                required property int index
+                                // Equal preferred widths: the ten bands share the row evenly.
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                Layout.fillHeight: true
+                                spacing: Kirigami.Units.smallSpacing
+
+                                PlasmaComponents3.Label {
+                                    Layout.fillWidth: true  // lets the column stretch
+                                    horizontalAlignment: Text.AlignHCenter
+                                    font: Kirigami.Theme.smallFont
+                                    text: root.formatGain(root.gainSteps[Math.round(slider.value) + 10])
+                                }
+                                PlasmaComponents3.Slider {
+                                    id: slider
+                                    Layout.alignment: Qt.AlignHCenter
+                                    Layout.fillHeight: true
+                                    orientation: Qt.Vertical
+                                    from: -10; to: 10; stepSize: 1
+                                    snapMode: PlasmaComponents3.Slider.SnapAlways
+                                    value: root.positionOf(root.shownGains[band.index])
+                                    enabled: root.custom && root.ready
+                                    Accessible.name: i18n("%1 Hz", root.bands[band.index])
+                                    onMoved: {
+                                        const d = root.shownGains.slice()
+                                        d[band.index] = root.gainSteps[Math.round(value) + 10]
+                                        root.draft = d
+                                        sendTimer.restart()
+                                    }
+                                    Connections {
+                                        target: root
+                                        function onRebindSliders() {
+                                            slider.value = Qt.binding(() => root.positionOf(root.shownGains[band.index]))
+                                        }
+                                    }
+                                }
+                                PlasmaComponents3.Label {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    font: Kirigami.Theme.smallFont
+                                    opacity: 0.7
+                                    text: root.bands[band.index]
+                                }
+                            }
+                        }
+                    }
+
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        opacity: 0.6
+                        font: Kirigami.Theme.smallFont
+                        text: root.custom
+                            ? i18n("dB per band, sent as you drag. Boosts lower the overall volume so nothing distorts.")
+                            : i18n("Choose “custom” to edit the bands.")
+                    }
                 }
             }
 
             // Only measured: gives the ComboBox the height of a normal button.
             PlasmaComponents3.Button { id: sizeRef; visible: false; text: "x" }
-
-            Item { Layout.fillHeight: true }
 
             PlasmaComponents3.Label {
                 Layout.fillWidth: true
@@ -251,6 +363,7 @@ PlasmoidItem {
             }
         }
     }
+
 
     // A switch with a dimmer second line under its label.
     component Setting: RowLayout {

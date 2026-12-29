@@ -4,6 +4,7 @@
   earfun game on|off|toggle
   earfun ldac on|off               (the buds restart, about 20 s)
   earfun eq flat | PRESET          e.g. earfun eq bass boost 1
+  earfun eq custom                 the custom curve saved by the tray
   earfun eq G1,G2,...,G10          dB, -6..6, for 31 63 125 250 500 1k 2k 4k 8k 16k Hz
   earfun presets
   earfun auto on|off               game mode follows Feral GameMode (needs the service)
@@ -81,7 +82,10 @@ def direct(args):
                 p.set_ldac(b, state == "on")
             print(f"LDAC {state} sent; the buds restart, then check 'status'")
         case ["eq", *rest]:
-            gains = p.eq_gains(" ".join(rest))
+            spec = " ".join(rest)
+            if spec.lower() == "custom":
+                spec = ",".join(f"{g:g}" for g in cfg["custom_eq"])
+            gains = p.eq_gains(spec)
             with buds() as b:
                 p.set_eq(b, gains)
             print("sent", " ".join(f"{g:+g}" if g else "0" for g in gains), "dB")

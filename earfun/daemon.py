@@ -115,7 +115,8 @@ class Service(dbus.service.Object):
             "connected": False, "link": False, "busy": None, "error": None,
             "firmware": None, "left": None, "right": None, "case": None,
             "game": None, "ldac": None, "codec": None, "multipoint": None,
-            "eq": None, "auto_game_mode": cfg["auto_game_mode"], "gaming": False,
+            "eq": None, "eq_gains": None, "custom_eq": cfg["custom_eq"],
+            "auto_game_mode": cfg["auto_game_mode"], "gaming": False,
         }
         self.auto_owned = False   # game mode was turned on by a game starting
         self.auto_hold = False    # don't auto-switch again until the next game starts/ends
@@ -213,6 +214,10 @@ class Service(dbus.service.Object):
         self.link.submit(job, finished)
 
     def set_eq(self, spec, done=None, feedback=False):
+        """spec: a preset name, "custom" (the saved custom curve), or 10 gains in dB."""
+        spec = spec.strip()
+        if spec.lower() == "custom":
+            spec = ",".join(f"{g:g}" for g in self.cfg["custom_eq"])
         try:
             gains = p.eq_gains(spec)
         except ValueError as e:
@@ -220,6 +225,9 @@ class Service(dbus.service.Object):
                 done(e)
             return
         name = spec.lower() if spec.lower() in p.PRESETS else "custom"
+        if name == "custom" and gains != self.cfg["custom_eq"]:
+            self.cfg["custom_eq"] = gains
+            config.save("custom_eq", ",".join(f"{g:g}" for g in gains))
 
         def finished(result, error):
             if error:
@@ -227,7 +235,8 @@ class Service(dbus.service.Object):
                 if feedback:
                     self.notify("EQ not changed", str(error), "view-media-equalizer-symbolic")
             else:
-                self.update(eq=name, error=None, link=True)
+                self.update(eq=name, eq_gains=gains, custom_eq=self.cfg["custom_eq"],
+                            error=None, link=True)
                 if feedback:
                     self.osd("view-media-equalizer-symbolic", "EQ: " + name)
             if done:
@@ -235,7 +244,7 @@ class Service(dbus.service.Object):
         self.link.submit(lambda link: p.set_eq(link.connect(), gains), finished)
 
     def next_eq(self, feedback=True):
-        names = list(p.PRESETS)
+        names = list(p.PRESETS) + ["custom"]
         current = self.state["eq"]
         nxt = names[(names.index(current) + 1) % len(names)] if current in names else names[0]
         self.set_eq(nxt, feedback=feedback)
@@ -529,7 +538,7 @@ class Runner(dbus.service.Object):
             add(f"ldac-{target}", f"Turn LDAC {target}", sub, "audio-headphones-symbolic", 0.8)
         if rest.startswith("eq") or (brand and rest and "eq".startswith(rest)):
             name = rest[2:].strip()
-            for preset in p.PRESETS:
+            for preset in list(p.PRESETS) + ["custom"]:
                 if not name or name in preset:
                     current = " (current)" if preset == s["eq"] else ""
                     add(f"eq:{preset}", f"EQ: {preset}{current}", "Earbuds equalizer preset",
