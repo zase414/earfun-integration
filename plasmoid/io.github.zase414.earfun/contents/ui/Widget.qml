@@ -170,6 +170,7 @@ Item {
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: Kirigami.Units.largeSpacing
+            anchors.topMargin: 0
             visible: root.up && root.st.connected === true
             spacing: Kirigami.Units.largeSpacing
 
